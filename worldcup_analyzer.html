@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>世界盃比賽分析卡 PRO</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+  :root{
+    --bg:#0a0e1a;--surface:#111827;--card:#1a2235;--border:#1e2d45;
+    --gold:#f0b429;--gold-dim:#a07820;--text:#e8edf5;--muted:#6b7fa3;
+    --red:#ef4444;--green:#22c55e;--blue:#3b82f6;--orange:#f97316;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:'Noto Sans TC',sans-serif;
+    min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:24px 16px;gap:20px;}
+  .header{text-align:center;width:100%;max-width:760px;}
+  .header h1{font-family:'Oswald',sans-serif;font-size:26px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--gold);display:flex;align-items:center;justify-content:center;gap:12px;}
+  .header p{font-size:12px;color:var(--muted);margin-top:4px;letter-spacing:1px;}
+  .trionda-ball{width:38px;height:38px;flex-shrink:0;filter:drop-shadow(0 2px 8px rgba(0,0,0,0.5));}
+
+  .input-panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;width:100%;max-width:760px;display:flex;flex-direction:column;gap:16px;}
+  .teams-select-row{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;}
+  .team-picker{flex:1;min-width:240px;display:flex;flex-direction:column;gap:8px;position:relative;}
+  .picker-label{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);font-weight:700;}
+  .selected-team{background:var(--card);border:2px solid var(--border);border-radius:12px;
+    padding:12px 16px;display:flex;align-items:center;gap:10px;cursor:pointer;transition:border-color 0.2s;min-height:56px;}
+  .selected-team:hover{border-color:var(--gold-dim);}
+  .selected-team.active{border-color:var(--gold);}
+  .selected-team .s-flag{font-size:26px;line-height:1;}
+  .selected-team .s-name{font-family:'Oswald',sans-serif;font-size:16px;font-weight:700;letter-spacing:1px;flex:1;}
+  .selected-team .s-placeholder{color:var(--muted);font-size:14px;flex:1;}
+  .selected-team .chevron{color:var(--muted);font-size:11px;transition:transform 0.2s;}
+  .selected-team.open .chevron{transform:rotate(180deg);}
+  .dropdown{position:absolute;top:calc(100% + 6px);left:0;right:0;background:var(--surface);
+    border:1px solid var(--gold-dim);border-radius:12px;max-height:260px;overflow-y:auto;
+    z-index:200;box-shadow:0 8px 32px rgba(0,0,0,0.6);display:none;}
+  .dropdown.open{display:block;}
+  .search-box{padding:10px 12px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface);z-index:1;}
+  .search-box input{background:var(--card);border:1px solid var(--border);border-radius:8px;
+    color:var(--text);font-family:'Noto Sans TC',sans-serif;font-size:13px;padding:7px 12px;outline:none;width:100%;}
+  .search-box input:focus{border-color:var(--gold);}
+  .team-option{display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer;transition:background 0.15s;}
+  .team-option:hover{background:var(--card);}
+  .team-option.sel{background:rgba(240,180,41,0.1);}
+  .team-option .o-flag{font-size:20px;}
+  .team-option .o-name{font-size:13px;font-weight:500;}
+  .team-option .o-grp{font-size:10px;color:var(--muted);margin-left:auto;}
+  .vs-divider{display:flex;align-items:center;justify-content:center;padding-top:24px;min-width:36px;}
+  .vs-sm{font-family:'Oswald',sans-serif;font-size:18px;font-weight:700;color:var(--muted);}
+  .time-row{display:flex;gap:12px;flex-wrap:wrap;}
+  .field{display:flex;flex-direction:column;gap:6px;flex:1;min-width:140px;}
+  label{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);font-weight:700;}
+  input[type=text]{background:var(--card);border:1px solid var(--border);border-radius:10px;
+    color:var(--text);font-family:'Noto Sans TC',sans-serif;font-size:14px;
+    padding:10px 14px;outline:none;transition:border-color 0.2s;width:100%;}
+  input[type=text]:focus{border-color:var(--gold);}
+  .warn-tag{display:inline-block;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.3);
+    border-radius:4px;font-size:10px;color:var(--red);padding:1px 6px;margin-left:6px;}
+  .auto-tag{display:inline-block;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.3);
+    border-radius:4px;font-size:10px;color:var(--green);padding:1px 6px;margin-left:6px;}
+
+  .btn{background:var(--gold);color:#000;border:none;border-radius:10px;
+    font-family:'Oswald',sans-serif;font-size:16px;font-weight:700;letter-spacing:2px;
+    padding:13px;cursor:pointer;text-transform:uppercase;transition:opacity 0.2s;width:100%;}
+  .btn:hover{opacity:0.85;} .btn:disabled{opacity:0.4;cursor:not-allowed;}
+
+  /* Search Progress */
+  .search-progress{background:var(--surface);border:1px solid var(--border);border-radius:12px;
+    padding:16px;width:100%;max-width:760px;display:none;flex-direction:column;gap:8px;}
+  .search-progress.show{display:flex;}
+  .progress-title{font-family:'Oswald',sans-serif;font-size:12px;letter-spacing:2px;
+    color:var(--gold);text-transform:uppercase;margin-bottom:4px;}
+  .search-item{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);padding:4px 0;}
+  .search-item.done{color:var(--green);}
+  .search-item.active{color:var(--gold);}
+  .search-item .s-icon{font-size:14px;min-width:18px;}
+  .search-sources{font-size:11px;color:var(--muted);margin-top:4px;padding-top:8px;border-top:1px solid var(--border);line-height:1.6;}
+
+  .status{font-size:13px;color:var(--muted);text-align:center;min-height:20px;}
+  .status.loading{color:var(--gold);} .status.error{color:var(--red);}
+
+  /* Card */
+  #card-wrap{width:100%;max-width:760px;display:none;}
+  .match-card{background:var(--surface);border:1px solid var(--border);border-radius:20px;overflow:hidden;}
+  .card-top{background:linear-gradient(135deg,#0a1628 0%,#142238 50%,#0a2018 100%);padding:24px 24px 20px;position:relative;}
+  .card-top::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent);}
+  .wc-label{font-family:'Oswald',sans-serif;font-size:11px;letter-spacing:3px;color:var(--gold);text-transform:uppercase;margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+  .wc-label::before,.wc-label::after{content:'';flex:1;height:1px;background:var(--gold-dim);opacity:0.35;}
+  .card-teams-row{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .card-team{display:flex;flex-direction:column;align-items:center;flex:1;}
+  .card-team-inner{display:flex;align-items:flex-end;justify-content:center;gap:8px;width:100%;}
+  .card-flag{font-size:44px;line-height:1;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.6));}
+  .card-name{font-family:'Oswald',sans-serif;font-size:18px;font-weight:700;letter-spacing:2px;text-transform:uppercase;text-align:center;margin-top:6px;}
+  .captain-wrap{display:flex;flex-direction:column;align-items:center;gap:3px;}
+  .captain-img-box{width:60px;height:82px;border-radius:10px;border:2px solid var(--gold-dim);background:var(--card);overflow:hidden;display:flex;align-items:center;justify-content:center;}
+  .captain-img-box img{width:100%;height:100%;object-fit:cover;object-position:top center;}
+  .cap-zh{font-size:9px;color:var(--gold);font-weight:700;text-transform:uppercase;max-width:68px;line-height:1.2;text-align:center;}
+  .cap-role{font-size:9px;color:var(--muted);text-align:center;}
+  .formation-badge{background:rgba(240,180,41,0.15);border:1px solid var(--gold-dim);border-radius:6px;font-family:'Oswald',sans-serif;font-size:13px;font-weight:700;color:var(--gold);padding:3px 10px;letter-spacing:1px;margin-top:6px;}
+  .card-vs{min-width:40px;display:flex;justify-content:center;}
+  .card-vs-text{font-family:'Oswald',sans-serif;font-size:20px;font-weight:700;color:var(--muted);}
+  .meta-row{display:flex;flex-wrap:wrap;gap:7px;margin-top:16px;}
+  .pill{background:rgba(255,255,255,0.05);border:1px solid var(--border);border-radius:20px;font-size:12px;padding:5px 12px;color:var(--muted);display:flex;align-items:center;gap:4px;}
+  .pill span{color:var(--text);}
+  .pill.hi{border-color:var(--gold-dim);background:rgba(240,180,41,0.07);}
+  .pill.hi span{color:var(--gold);}
+  .pill.live{border-color:var(--green);background:rgba(34,197,94,0.07);}
+  .pill.live span{color:var(--green);}
+
+  .card-body{padding:20px 24px 24px;display:flex;flex-direction:column;gap:18px;}
+  .section-title{font-family:'Oswald',sans-serif;font-size:11px;letter-spacing:2.5px;text-transform:uppercase;color:var(--gold);margin-bottom:9px;padding-bottom:6px;border-bottom:1px solid var(--border);}
+  .analysis-text{font-size:13px;line-height:1.85;color:#c5cfdf;}
+
+  /* News Banner */
+  .news-banner{background:rgba(34,197,94,0.05);border:1px solid rgba(34,197,94,0.2);border-radius:12px;padding:14px;}
+  .news-banner-title{font-size:10px;color:var(--green);font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+  .news-item{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:12px;line-height:1.5;}
+  .news-item:last-child{border-bottom:none;padding-bottom:0;}
+  .news-tag{background:rgba(240,180,41,0.15);color:var(--gold);font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px;white-space:nowrap;height:fit-content;margin-top:2px;}
+  .news-tag.red{background:rgba(239,68,68,0.15);color:var(--red);}
+  .news-tag.orange{background:rgba(249,115,22,0.15);color:var(--orange);}
+  .news-tag.blue{background:rgba(59,130,246,0.15);color:var(--blue);}
+
+  /* Squad */
+  .squad-row{display:flex;gap:12px;flex-wrap:wrap;}
+  .squad-side{flex:1;min-width:200px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;}
+  .squad-team-name{font-family:'Oswald',sans-serif;font-size:12px;letter-spacing:1px;color:var(--gold);margin-bottom:10px;text-transform:uppercase;}
+  .player-status-list{display:flex;flex-direction:column;gap:6px;}
+  .player-item{display:flex;align-items:flex-start;gap:8px;font-size:12px;}
+  .status-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:4px;}
+  .dot-green{background:var(--green);}
+  .dot-red{background:var(--red);}
+  .dot-orange{background:var(--orange);}
+  .dot-gray{background:var(--muted);}
+  .player-name{font-weight:600;color:var(--text);}
+  .player-note{color:var(--muted);font-size:11px;}
+  .status-legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid var(--border);}
+  .legend-item{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted);}
+
+  /* Geo */
+  .geo-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+  .geo-item{background:var(--card);border-radius:9px;padding:9px 10px;border:1px solid var(--border);text-align:center;}
+  .geo-label{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+  .geo-value{font-size:13px;font-weight:700;margin-top:2px;}
+
+  /* Formation */
+  .formations-row{display:flex;gap:12px;}
+  .formation-side{flex:1;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:8px;}
+  .formation-title{font-size:11px;color:var(--gold);font-weight:700;letter-spacing:1px;text-transform:uppercase;}
+  .formation-label-big{font-size:20px;font-family:'Oswald',sans-serif;font-weight:700;color:var(--text);letter-spacing:2px;}
+  .pitch{width:110px;height:150px;background:linear-gradient(180deg,#1a4a1a,#0f3a0f);border:1px solid #2a5a2a;border-radius:6px;position:relative;overflow:hidden;}
+  .pitch::before{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:44px;height:44px;border:1px solid rgba(255,255,255,0.12);border-radius:50%;}
+  .pitch::after{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(255,255,255,0.12);}
+  .player-dot{position:absolute;width:11px;height:11px;border-radius:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;font-size:6px;font-weight:700;color:#000;font-family:'Oswald',sans-serif;box-shadow:0 1px 4px rgba(0,0,0,0.5);}
+
+  /* Monte Carlo */
+  .monte-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .monte-side{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;}
+  .monte-team{font-family:'Oswald',sans-serif;font-size:11px;color:var(--gold);letter-spacing:1px;text-transform:uppercase;margin-bottom:10px;}
+  .win-prob-bar{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+  .bar-track{flex:1;height:8px;background:var(--border);border-radius:4px;overflow:hidden;}
+  .bar-fill{height:100%;border-radius:4px;}
+  .bar-val{font-family:'Oswald',sans-serif;font-size:14px;font-weight:700;min-width:36px;text-align:right;}
+  .prob-label{font-size:11px;color:var(--muted);margin-bottom:4px;}
+  .score-dist{display:flex;flex-direction:column;gap:5px;}
+  .score-bar-row{display:flex;align-items:center;gap:8px;}
+  .score-label{font-family:'Oswald',sans-serif;font-size:12px;font-weight:700;min-width:32px;letter-spacing:0.5px;}
+  .score-track{flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden;}
+  .score-fill{height:100%;border-radius:3px;background:var(--gold);opacity:0.6;}
+  .score-top .score-fill{opacity:1;}
+  .score-top .score-label{color:var(--gold);}
+  .score-pct{font-size:10px;color:var(--muted);min-width:28px;text-align:right;}
+  .monte-summary{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;}
+  .monte-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center;}
+  .stat-val{font-family:'Oswald',sans-serif;font-size:20px;font-weight:700;color:var(--gold);}
+  .stat-label{font-size:10px;color:var(--muted);margin-top:2px;letter-spacing:0.5px;}
+
+  /* Pred */
+  .pred-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+  .pred-item{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 8px;text-align:center;position:relative;}
+  .pred-item.top{border-color:var(--gold);background:rgba(240,180,41,0.08);}
+  .pred-item.top::before{content:'首選';position:absolute;top:-8px;left:50%;transform:translateX(-50%);background:var(--gold);color:#000;font-size:9px;font-weight:700;padding:1px 7px;border-radius:4px;font-family:'Oswald',sans-serif;}
+  .pred-score{font-family:'Oswald',sans-serif;font-size:22px;font-weight:700;letter-spacing:1px;}
+  .pred-item.top .pred-score{color:var(--gold);}
+  .pred-prob{font-size:10px;color:var(--muted);margin-top:2px;}
+  .pred-stars{font-size:10px;color:var(--gold);margin-top:3px;}
+  .pred-note{font-size:9px;color:#6b7fa3;margin-top:4px;line-height:1.4;}
+
+  .disclaimer{font-size:11px;color:var(--muted);text-align:center;padding-top:14px;border-top:1px solid var(--border);line-height:1.6;}
+  .action-row{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;}
+  .btn-sm{background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:12px;padding:8px 14px;cursor:pointer;transition:border-color 0.2s,color 0.2s;font-family:'Noto Sans TC',sans-serif;}
+  .btn-sm:hover{border-color:var(--gold);color:var(--gold);}
+  .spinner{display:inline-block;width:13px;height:13px;border:2px solid var(--gold-dim);border-top-color:var(--gold);border-radius:50%;animation:spin 0.7s linear infinite;vertical-align:middle;margin-right:5px;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  @media(max-width:520px){
+    .teams-select-row{flex-direction:column;} .vs-divider{padding-top:0;}
+    .pred-grid{grid-template-columns:repeat(2,1fr);} .geo-grid{grid-template-columns:repeat(2,1fr);}
+    .monte-grid{grid-template-columns:1fr;} .card-flag{font-size:34px;} .card-name{font-size:14px;}
+  }
+  @media print{body{background:#fff!important;padding:0;}.input-panel,.header,.action-row,.status,.search-progress{display:none!important;}#card-wrap{display:block!important;}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>
+    <!-- Trionda 2026 官方用球 SVG -->
+    <svg class="trionda-ball" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <clipPath id="ballClip"><circle cx="50" cy="50" r="47"/></clipPath>
+        <radialGradient id="ballShine" cx="38%" cy="32%" r="60%">
+          <stop offset="0%" stop-color="rgba(255,255,255,0.55)"/>
+          <stop offset="100%" stop-color="rgba(255,255,255,0)"/>
+        </radialGradient>
+        <radialGradient id="ballShadow" cx="50%" cy="50%" r="50%">
+          <stop offset="70%" stop-color="rgba(0,0,0,0)"/>
+          <stop offset="100%" stop-color="rgba(0,0,0,0.28)"/>
+        </radialGradient>
+      </defs>
+      <!-- 白色底球 -->
+      <circle cx="50" cy="50" r="47" fill="#f5f5f5"/>
+      <!-- 裁剪區域內的花紋 -->
+      <g clip-path="url(#ballClip)">
+        <!-- 綠色區塊（左上） -->
+        <path d="M0 0 Q30 20 20 55 Q10 80 0 100 L0 0Z" fill="#1a8a2e" opacity="0.85"/>
+        <path d="M3 0 Q32 22 22 55 Q13 78 3 100" fill="none" stroke="#15701f" stroke-width="2"/>
+        <!-- 紅色流線（左中） -->
+        <path d="M5 30 Q35 45 30 75 Q25 90 15 100" fill="none" stroke="#e02020" stroke-width="7" stroke-linecap="round"/>
+        <path d="M10 25 Q38 42 34 72 Q30 88 20 100" fill="none" stroke="#cc1515" stroke-width="3" stroke-linecap="round"/>
+        <!-- 藍色區塊（右） -->
+        <path d="M100 0 Q70 15 72 50 Q74 80 100 100 L100 0Z" fill="#1a3fcc" opacity="0.9"/>
+        <path d="M97 0 Q68 16 70 50 Q72 78 97 100" fill="none" stroke="#1230a0" stroke-width="2"/>
+        <!-- 藍色流線（右中） -->
+        <path d="M95 20 Q65 38 62 65 Q60 82 70 100" fill="none" stroke="#2255e8" stroke-width="8" stroke-linecap="round"/>
+        <!-- 星星（藍區右側） -->
+        <g fill="#00c8f0" opacity="0.9">
+          <polygon points="80,20 82,26 88,26 83,30 85,36 80,32 75,36 77,30 72,26 78,26" transform="scale(0.6) translate(60,18)"/>
+          <polygon points="80,20 82,26 88,26 83,30 85,36 80,32 75,36 77,30 72,26 78,26" transform="scale(0.45) translate(120,38)"/>
+          <polygon points="80,20 82,26 88,26 83,30 85,36 80,32 75,36 77,30 72,26 78,26" transform="scale(0.35) translate(180,25)"/>
+        </g>
+        <!-- 金色裝飾線 -->
+        <path d="M25 10 Q50 30 55 60 Q58 80 45 100" fill="none" stroke="#c8a020" stroke-width="1.5" opacity="0.7"/>
+        <path d="M30 5 Q55 28 58 58 Q61 78 50 100" fill="none" stroke="#d4aa22" stroke-width="0.8" opacity="0.5"/>
+        <!-- 中間白色主區域（球縫線） -->
+        <path d="M22 0 Q40 25 38 55 Q36 78 28 100 Q50 95 65 100 Q58 75 60 50 Q62 25 75 0 Z" fill="white" opacity="0.6"/>
+        <!-- FIFA Logo區域（中間偏右） -->
+        <circle cx="58" cy="48" r="14" fill="white" opacity="0.9"/>
+        <text x="58" y="45" text-anchor="middle" font-family="Arial" font-size="4.5" font-weight="bold" fill="#1a3fcc">FIFA</text>
+        <text x="58" y="52" text-anchor="middle" font-family="Arial" font-size="3.5" fill="#1a3fcc">2026</text>
+        <!-- 球縫線 -->
+        <path d="M50 3 Q45 25 47 50 Q49 75 50 97" fill="none" stroke="#ccc" stroke-width="0.8" opacity="0.6"/>
+        <path d="M3 50 Q25 47 50 50 Q75 53 97 50" fill="none" stroke="#ccc" stroke-width="0.8" opacity="0.6"/>
+      </g>
+      <!-- 光澤 -->
+      <circle cx="50" cy="50" r="47" fill="url(#ballShine)"/>
+      <circle cx="50" cy="50" r="47" fill="url(#ballShadow)"/>
+      <!-- 外框 -->
+      <circle cx="50" cy="50" r="47" fill="none" stroke="rgba(0,0,0,0.15)" stroke-width="1"/>
+    </svg>
+    阿志世界盃分析PRO
+    <svg class="trionda-ball" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <clipPath id="ballClip2"><circle cx="50" cy="50" r="47"/></clipPath>
+        <radialGradient id="ballShine2" cx="38%" cy="32%" r="60%">
+          <stop offset="0%" stop-color="rgba(255,255,255,0.55)"/>
+          <stop offset="100%" stop-color="rgba(255,255,255,0)"/>
+        </radialGradient>
+        <radialGradient id="ballShadow2" cx="50%" cy="50%" r="50%">
+          <stop offset="70%" stop-color="rgba(0,0,0,0)"/>
+          <stop offset="100%" stop-color="rgba(0,0,0,0.28)"/>
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="47" fill="#f5f5f5"/>
+      <g clip-path="url(#ballClip2)">
+        <path d="M0 0 Q30 20 20 55 Q10 80 0 100 L0 0Z" fill="#1a8a2e" opacity="0.85"/>
+        <path d="M3 0 Q32 22 22 55 Q13 78 3 100" fill="none" stroke="#15701f" stroke-width="2"/>
+        <path d="M5 30 Q35 45 30 75 Q25 90 15 100" fill="none" stroke="#e02020" stroke-width="7" stroke-linecap="round"/>
+        <path d="M10 25 Q38 42 34 72 Q30 88 20 100" fill="none" stroke="#cc1515" stroke-width="3" stroke-linecap="round"/>
+        <path d="M100 0 Q70 15 72 50 Q74 80 100 100 L100 0Z" fill="#1a3fcc" opacity="0.9"/>
+        <path d="M97 0 Q68 16 70 50 Q72 78 97 100" fill="none" stroke="#1230a0" stroke-width="2"/>
+        <path d="M95 20 Q65 38 62 65 Q60 82 70 100" fill="none" stroke="#2255e8" stroke-width="8" stroke-linecap="round"/>
+        <g fill="#00c8f0" opacity="0.9">
+          <polygon points="80,20 82,26 88,26 83,30 85,36 80,32 75,36 77,30 72,26 78,26" transform="scale(0.6) translate(60,18)"/>
+          <polygon points="80,20 82,26 88,26 83,30 85,36 80,32 75,36 77,30 72,26 78,26" transform="scale(0.45) translate(120,38)"/>
+          <polygon points="80,20 82,26 88,26 83,30 85,36 80,32 75,36 77,30 72,26 78,26" transform="scale(0.35) translate(180,25)"/>
+        </g>
+        <path d="M25 10 Q50 30 55 60 Q58 80 45 100" fill="none" stroke="#c8a020" stroke-width="1.5" opacity="0.7"/>
+        <path d="M22 0 Q40 25 38 55 Q36 78 28 100 Q50 95 65 100 Q58 75 60 50 Q62 25 75 0 Z" fill="white" opacity="0.6"/>
+        <circle cx="58" cy="48" r="14" fill="white" opacity="0.9"/>
+        <text x="58" y="45" text-anchor="middle" font-family="Arial" font-size="4.5" font-weight="bold" fill="#1a3fcc">FIFA</text>
+        <text x="58" y="52" text-anchor="middle" font-family="Arial" font-size="3.5" fill="#1a3fcc">2026</text>
+        <path d="M50 3 Q45 25 47 50 Q49 75 50 97" fill="none" stroke="#ccc" stroke-width="0.8" opacity="0.6"/>
+        <path d="M3 50 Q25 47 50 50 Q75 53 97 50" fill="none" stroke="#ccc" stroke-width="0.8" opacity="0.6"/>
+      </g>
+      <circle cx="50" cy="50" r="47" fill="url(#ballShine2)"/>
+      <circle cx="50" cy="50" r="47" fill="url(#ballShadow2)"/>
+      <circle cx="50" cy="50" r="47" fill="none" stroke="rgba(0,0,0,0.15)" stroke-width="1"/>
+    </svg>
+  </h1>
+  <p>2026 FIFA WORLD CUP · AI + WEB SEARCH + MONTE CARLO</p>
+</div>
+
+<div class="input-panel">
+  <div class="teams-select-row">
+    <div class="team-picker">
+      <div class="picker-label">主隊</div>
+      <div class="selected-team" id="pickerA" onclick="toggleDD('A')">
+        <span class="s-placeholder">請選擇主隊…</span><span class="chevron">▼</span>
+      </div>
+      <div class="dropdown" id="dropdownA">
+        <div class="search-box"><input type="text" placeholder="搜尋…" oninput="filterTeams('A',this.value)" onclick="event.stopPropagation()"></div>
+        <div id="listA"></div>
+      </div>
+    </div>
+    <div class="vs-divider"><div class="vs-sm">VS</div></div>
+    <div class="team-picker">
+      <div class="picker-label">客隊</div>
+      <div class="selected-team" id="pickerB" onclick="toggleDD('B')">
+        <span class="s-placeholder">請選擇客隊…</span><span class="chevron">▼</span>
+      </div>
+      <div class="dropdown" id="dropdownB">
+        <div class="search-box"><input type="text" placeholder="搜尋…" oninput="filterTeams('B',this.value)" onclick="event.stopPropagation()"></div>
+        <div id="listB"></div>
+      </div>
+    </div>
+  </div>
+  <div class="time-row">
+    <div class="field">
+      <label>比賽時間（台灣時間）<span class="warn-tag">⚠️ 手動填入</span></label>
+      <input type="text" id="matchTime" placeholder="例：6/28 上午 03:00">
+    </div>
+    <div class="field">
+      <label>球場（選填）</label>
+      <input type="text" id="venue" placeholder="留空自動帶入">
+    </div>
+  </div>
+  <button class="btn" id="genBtn" onclick="generate()">⚡ 自動搜尋最新資訊 + 生成分析卡</button>
+</div>
+
+<!-- 搜尋進度 -->
+<div class="search-progress" id="searchProgress">
+  <div class="progress-title">🔍 即時資訊搜尋中</div>
+  <div id="searchSteps"></div>
+  <div class="search-sources" id="searchSources"></div>
+</div>
+
+<div class="status" id="status"></div>
+
+<div id="card-wrap">
+  <div id="match-card" class="match-card"></div>
+  <div class="action-row">
+    <button class="btn-sm" onclick="copyCard()">📋 複製</button>
+    <button class="btn-sm" onclick="printCard()">🖨️ 列印</button>
+  </div>
+</div>
+
+<script>
+const TEAMS=[
+  {flag:'🇲🇽',name:'墨西哥',en:'Mexico',group:'A組'},
+  {flag:'🇿🇦',name:'南非',en:'South Africa',group:'A組'},
+  {flag:'🇰🇷',name:'南韓',en:'South Korea',group:'A組'},
+  {flag:'🇨🇿',name:'捷克',en:'Czech Republic',group:'A組'},
+  {flag:'🇨🇦',name:'加拿大',en:'Canada',group:'B組'},
+  {flag:'🇧🇦',name:'波赫',en:'Bosnia and Herzegovina',group:'B組'},
+  {flag:'🇶🇦',name:'卡達',en:'Qatar',group:'B組'},
+  {flag:'🇨🇭',name:'瑞士',en:'Switzerland',group:'B組'},
+  {flag:'🇧🇷',name:'巴西',en:'Brazil',group:'C組'},
+  {flag:'🇲🇦',name:'摩洛哥',en:'Morocco',group:'C組'},
+  {flag:'🇭🇹',name:'海地',en:'Haiti',group:'C組'},
+  {flag:'🏴󠁧󠁢󠁳󠁣󠁴󠁿',name:'蘇格蘭',en:'Scotland',group:'C組'},
+  {flag:'🇺🇸',name:'美國',en:'United States',group:'D組'},
+  {flag:'🇵🇾',name:'巴拉圭',en:'Paraguay',group:'D組'},
+  {flag:'🇦🇺',name:'澳洲',en:'Australia',group:'D組'},
+  {flag:'🇹🇷',name:'土耳其',en:'Turkey',group:'D組'},
+  {flag:'🇩🇪',name:'德國',en:'Germany',group:'E組'},
+  {flag:'🇨🇮',name:'象牙海岸',en:'Ivory Coast',group:'E組'},
+  {flag:'🇪🇨',name:'厄瓜多',en:'Ecuador',group:'E組'},
+  {flag:'🇨🇼',name:'庫拉索',en:'Curacao',group:'E組'},
+  {flag:'🇳🇱',name:'荷蘭',en:'Netherlands',group:'F組'},
+  {flag:'🇯🇵',name:'日本',en:'Japan',group:'F組'},
+  {flag:'🇸🇪',name:'瑞典',en:'Sweden',group:'F組'},
+  {flag:'🇹🇳',name:'突尼西亞',en:'Tunisia',group:'F組'},
+  {flag:'🇧🇪',name:'比利時',en:'Belgium',group:'G組'},
+  {flag:'🇪🇬',name:'埃及',en:'Egypt',group:'G組'},
+  {flag:'🇮🇷',name:'伊朗',en:'Iran',group:'G組'},
+  {flag:'🇳🇿',name:'紐西蘭',en:'New Zealand',group:'G組'},
+  {flag:'🇪🇸',name:'西班牙',en:'Spain',group:'H組'},
+  {flag:'🇨🇻',name:'維德角',en:'Cape Verde',group:'H組'},
+  {flag:'🇸🇦',name:'沙烏地阿拉伯',en:'Saudi Arabia',group:'H組'},
+  {flag:'🇺🇾',name:'烏拉圭',en:'Uruguay',group:'H組'},
+  {flag:'🇫🇷',name:'法國',en:'France',group:'I組'},
+  {flag:'🇳🇴',name:'挪威',en:'Norway',group:'I組'},
+  {flag:'🇸🇳',name:'塞內加爾',en:'Senegal',group:'I組'},
+  {flag:'🇮🇶',name:'伊拉克',en:'Iraq',group:'I組'},
+  {flag:'🇦🇷',name:'阿根廷',en:'Argentina',group:'J組'},
+  {flag:'🇩🇿',name:'阿爾及利亞',en:'Algeria',group:'J組'},
+  {flag:'🇦🇹',name:'奧地利',en:'Austria',group:'J組'},
+  {flag:'🇯🇴',name:'約旦',en:'Jordan',group:'J組'},
+  {flag:'🇵🇹',name:'葡萄牙',en:'Portugal',group:'K組'},
+  {flag:'🇨🇴',name:'哥倫比亞',en:'Colombia',group:'K組'},
+  {flag:'🇨🇩',name:'剛果',en:'DR Congo',group:'K組'},
+  {flag:'🇺🇿',name:'烏茲別克',en:'Uzbekistan',group:'K組'},
+  {flag:'🏴󠁧󠁢󠁥󠁮󠁧󠁿',name:'英格蘭',en:'England',group:'L組'},
+  {flag:'🇭🇷',name:'克羅埃西亞',en:'Croatia',group:'L組'},
+  {flag:'🇬🇭',name:'迦納',en:'Ghana',group:'L組'},
+  {flag:'🇵🇦',name:'巴拿馬',en:'Panama',group:'L組'},
+];
+
+let selA=null,selB=null;
+function renderList(s,f=''){
+  const el=document.getElementById('list'+s);
+  const filtered=TEAMS.filter(t=>t.name.includes(f)||t.en.toLowerCase().includes(f.toLowerCase())||t.group.includes(f));
+  el.innerHTML=filtered.map(t=>`
+    <div class="team-option ${(s==='A'&&selA===t.en)||(s==='B'&&selB===t.en)?'sel':''}" onclick="selectTeam('${s}','${t.en}','${t.flag}','${t.name}')">
+      <span class="o-flag">${t.flag}</span><span class="o-name">${t.name}</span><span class="o-grp">${t.group}</span>
+    </div>`).join('');
+}
+function filterTeams(s,v){renderList(s,v);}
+function toggleDD(s){
+  const p=document.getElementById('picker'+s),d=document.getElementById('dropdown'+s);
+  const os=s==='A'?'B':'A';
+  document.getElementById('dropdown'+os).classList.remove('open');
+  document.getElementById('picker'+os).classList.remove('open','active');
+  if(d.classList.contains('open')){d.classList.remove('open');p.classList.remove('open');}
+  else{renderList(s);d.classList.add('open');p.classList.add('open','active');setTimeout(()=>{const i=d.querySelector('input');if(i)i.focus();},50);}
+}
+function selectTeam(s,en,flag,name){
+  if(s==='A')selA=en;else selB=en;
+  const p=document.getElementById('picker'+s);
+  p.innerHTML=`<span class="s-flag">${flag}</span><span class="s-name">${name}</span><span class="chevron">▼</span>`;
+  p.classList.remove('open');
+  document.getElementById('dropdown'+s).classList.remove('open');
+  renderList(s);
+}
+document.addEventListener('click',e=>{
+  ['A','B'].forEach(s=>{
+    const p=document.getElementById('picker'+s),d=document.getElementById('dropdown'+s);
+    if(!p.contains(e.target)&&!d.contains(e.target)){d.classList.remove('open');p.classList.remove('open');}
+  });
+});
+renderList('A');renderList('B');
+
+// ── Search Progress UI ──
+function showStep(steps){
+  const el=document.getElementById('searchSteps');
+  el.innerHTML=steps.map(s=>`
+    <div class="search-item ${s.status}">
+      <span class="s-icon">${s.status==='done'?'✅':s.status==='active'?'⏳':'⬜'}</span>
+      <span>${s.label}</span>
+    </div>`).join('');
+}
+function showSources(sources){
+  if(!sources||!sources.length)return;
+  document.getElementById('searchSources').innerHTML='📰 參考來源：'+sources.slice(0,4).join('、');
+}
+
+// ── Monte Carlo ──
+function poissonRand(l){const L=Math.exp(-l);let k=0,p=1;do{k++;p*=Math.random();}while(p>L);return k-1;}
+function monteCarlo(xgA,xgB,n=2000){
+  const scores={};let wA=0,d=0,wB=0,total=0,btts=0;
+  for(let i=0;i<n;i++){
+    let ga=poissonRand(xgA),gb=poissonRand(xgB);
+    if(Math.random()<0.04)ga=Math.max(0,ga-1);if(Math.random()<0.04)gb=Math.max(0,gb-1);
+    if(Math.random()<0.025)ga++;if(Math.random()<0.025)gb++;
+    const k=`${ga}-${gb}`;scores[k]=(scores[k]||0)+1;
+    if(ga>gb)wA++;else if(ga===gb)d++;else wB++;
+    total+=ga+gb;if(ga>0&&gb>0)btts++;
+  }
+  return{
+    winA:Math.round(wA/n*100),draw:Math.round(d/n*100),winB:Math.round(wB/n*100),
+    topScores:Object.entries(scores).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([s,c])=>({score:s,pct:Math.round(c/n*100)})),
+    avgGoals:(total/n).toFixed(1),btts:Math.round(btts/n*100)
+  };
+}
+
+// ── Helpers ──
+function stars(n){return'★'.repeat(Math.min(5,n))+'☆'.repeat(Math.max(0,5-n));}
+function setStatus(m,t){const el=document.getElementById('status');el.innerHTML=m;el.className='status '+(t||'');}
+function safeParseJSON(raw){
+  let s=raw.replace(/```json|```/gi,'').trim();
+  try{return JSON.parse(s);}catch(e){}
+  const st=s.indexOf('{');if(st===-1)throw new Error('找不到JSON');
+  let depth=0,end=-1;
+  for(let i=st;i<s.length;i++){if(s[i]==='{')depth++;else if(s[i]==='}'){depth--;if(depth===0){end=i;break;}}}
+  if(end>-1){try{return JSON.parse(s.slice(st,end+1));}catch(e){}}
+  let fixed=s.slice(st).replace(/,\s*"[^"]*$/,'').replace(/:\s*"[^"]*$/,': ""').replace(/,\s*\{[^}]*$/,'').replace(/,\s*\[[^\]]*$/,'');
+  let op=0,oa=0;for(const c of fixed){if(c==='{')op++;else if(c==='}')op--;else if(c==='[')oa++;else if(c===']')oa--;}
+  fixed+=']'.repeat(Math.max(0,oa))+('}'.repeat(Math.max(0,op)));
+  try{return JSON.parse(fixed);}catch(e){throw new Error('JSON解析失敗');}
+}
+function getFormationPos(f){
+  const lines=(f||'4-3-3').split('-').map(Number).filter(n=>!isNaN(n)&&n>0);
+  const pos=[{x:50,y:88,label:'GK',color:'#f0b429'}];
+  const step=lines.length?(88-8)/lines.length:20;
+  lines.forEach((count,li)=>{
+    const y=88-step*(li+1),isLast=li===lines.length-1,isMid=li===lines.length-2;
+    const color=isLast?'#22c55e':isMid?'#60a5fa':'#e8edf5';
+    const label=isLast?'F':isMid?'M':'D';
+    for(let i=0;i<count;i++)pos.push({x:(100/(count+1))*(i+1),y,label,color});
+  });
+  return pos;
+}
+function renderPitch(f){
+  return`<div class="pitch">${getFormationPos(f).map(p=>`<div class="player-dot" style="left:${p.x}%;top:${p.y}%;background:${p.color}">${p.label}</div>`).join('')}</div>`;
+}
+async function fetchCapImg(name){
+  if(!name)return null;
+  try{const r=await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(name)}`);
+    if(r.ok){const d=await r.json();if(d.thumbnail?.source)return d.thumbnail.source;}}catch(e){}
+  return null;
+}
+
+// ── API call with web_search tool ──
+async function callWithSearch(prompt, steps){
+  // Step 1: 用 web_search tool 搜尋最新資訊
+  const searchRes = await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({
+      model:'claude-sonnet-4-6',
+      max_tokens:2000,
+      tools:[{type:'web_search_20250305',name:'web_search'}],
+      messages:[{role:'user',content:prompt.search}]
+    })
+  });
+  const searchData = await searchRes.json();
+  if(searchData.error)throw new Error(searchData.error.message);
+
+  // 收集搜尋結果
+  let searchSummary = '';
+  let sources = [];
+  for(const block of searchData.content||[]){
+    if(block.type==='text') searchSummary += block.text;
+    if(block.type==='tool_use') {
+      steps[1].status='done'; steps[2].status='active'; showStep(steps);
+    }
+    if(block.type==='tool_result'||block.type==='web_search_result'){
+      if(block.content) searchSummary += JSON.stringify(block.content).slice(0,500);
+    }
+  }
+
+  // 從 tool_use input 拿搜尋關鍵字當來源
+  const toolUses=(searchData.content||[]).filter(b=>b.type==='tool_use');
+  sources=toolUses.map(t=>t.input?.query||'').filter(Boolean);
+
+  steps[2].status='done'; steps[3].status='active'; showStep(steps);
+
+  // Step 2: 把搜尋結果整合到分析prompt
+  const analysisRes = await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({
+      model:'claude-sonnet-4-6',
+      max_tokens:1800,
+      messages:[{role:'user',content:prompt.analysis+'\n\n以下是剛才搜尋到的最新資訊，請務必整合進分析中：\n'+searchSummary}]
+    })
+  });
+  const analysisData = await analysisRes.json();
+  if(analysisData.error)throw new Error(analysisData.error.message);
+  const raw=analysisData.content?.find(b=>b.type==='text')?.text||'';
+  return {raw, sources};
+}
+
+// ── Main Generate ──
+async function generate(){
+  if(!selA){setStatus('請選擇主隊','error');return;}
+  if(!selB){setStatus('請選擇客隊','error');return;}
+  if(selA===selB){setStatus('主客隊不能相同','error');return;}
+  const tA=TEAMS.find(t=>t.en===selA),tB=TEAMS.find(t=>t.en===selB);
+  const matchTime=document.getElementById('matchTime').value.trim();
+  const venueInput=document.getElementById('venue').value.trim();
+  const btn=document.getElementById('genBtn');
+  btn.disabled=true;
+  document.getElementById('card-wrap').style.display='none';
+
+  // 顯示搜尋進度
+  const steps=[
+    {label:`準備搜尋 ${tA.name} vs ${tB.name} 最新資訊`,status:'done'},
+    {label:`搜尋傷兵・先發・輪休・賠率資訊`,status:'active'},
+    {label:`整理網路資訊`,status:'pending'},
+    {label:`AI 深度分析 + 蒙特卡羅模擬`,status:'pending'},
+  ];
+  document.getElementById('searchProgress').classList.add('show');
+  showStep(steps);
+  setStatus('','');
+
+  const searchPrompt = `搜尋2026年FIFA世界盃「${tA.name} vs ${tB.name}」的最新資訊，包括：
+1. 先發陣容確認（confirmed lineup）
+2. 傷兵缺陣名單（injury，absence）
+3. 輪休球員（rotation，rest）
+4. 主力是否上場（key players availability）
+5. 最新賠率與盤口走勢
+請搜尋英文與中文資訊，今天是2026年6月28日。`;
+
+  const analysisPrompt = `你是頂級運彩分析師，分析2026年FIFA世界盃「${tA.name} vs ${tB.name}」（${tA.group}）。
+${venueInput?`球場：${venueInput}`:'請根據2026世界盃賽程填入正確球場與城市'}
+
+輸出純JSON，不含markdown，所有字串完整：
+{
+  "group":"${tA.group}",
+  "venue":"${venueInput||'根據賽程填入'}",
+  "geo":{"altitude":"海拔","temp":"氣溫","humidity":"濕度","turf":"草皮"},
+  "latest_news":[
+    {"tag":"輪休","content":"最新傷兵或輪休重點，限20字"},
+    {"tag":"陣容","content":"先發確認重點，限20字"},
+    {"tag":"賠率","content":"最新賠率走向，限20字"}
+  ],
+  "team_a":{
+    "formation":"陣型",
+    "captain":"隊長英文全名",
+    "captain_zh":"隊長中文名",
+    "captain_pos":"位置",
+    "xg_estimate":1.8,
+    "squad_status":[
+      {"name":"中文名","en":"英文名","status":"starter","note":"先發，限10字"},
+      {"name":"中文名","en":"英文名","status":"rest","note":"輪休，限10字"},
+      {"name":"中文名","en":"英文名","status":"out","note":"缺陣原因，限10字"},
+      {"name":"中文名","en":"英文名","status":"doubt","note":"存疑原因，限10字"}
+    ]
+  },
+  "team_b":{
+    "formation":"陣型",
+    "captain":"隊長英文全名",
+    "captain_zh":"隊長中文名",
+    "captain_pos":"位置",
+    "xg_estimate":1.2,
+    "squad_status":[
+      {"name":"中文名","en":"英文名","status":"starter","note":"先發，限10字"},
+      {"name":"中文名","en":"英文名","status":"rest","note":"輪休，限10字"},
+      {"name":"中文名","en":"英文名","status":"out","note":"缺陣原因，限10字"}
+    ]
+  },
+  "situation":"積分動機含輪休影響，限50字",
+  "analysis":"客觀分析含先發陣容・輪休影響・傷兵因素，限130字",
+  "predictions":[
+    {"score":"2-1","team":"${tA.name}","prob":"13%","stars":4,"note":"限12字"},
+    {"score":"1-1","team":"平局","prob":"11%","stars":3,"note":"限12字"},
+    {"score":"0-1","team":"${tB.name}","prob":"10%","stars":3,"note":"限12字"},
+    {"score":"2-0","team":"${tA.name}","prob":"8%","stars":2,"note":"限12字"}
+  ],
+  "best_bet":"結合最新資訊的最推薦方向，限20字",
+  "confidence":72
+}
+status只能是：starter/doubt/out/rest。僅輸出JSON。`;
+
+  try{
+    const {raw, sources} = await callWithSearch({search:searchPrompt, analysis:analysisPrompt}, steps);
+    const d = safeParseJSON(raw);
+    d.match_time = matchTime||'';
+
+    const xgA=parseFloat(d.team_a?.xg_estimate)||1.5;
+    const xgB=parseFloat(d.team_b?.xg_estimate)||1.2;
+    const mc = monteCarlo(xgA,xgB,2000);
+
+    steps[3].status='done'; showStep(steps);
+    showSources(sources);
+
+    setStatus('<span class="spinner"></span>載入隊長圖片…','loading');
+    const [imgA,imgB]=await Promise.all([fetchCapImg(d.team_a?.captain),fetchCapImg(d.team_b?.captain)]);
+    renderCard(tA,tB,d,imgA,imgB,mc,xgA,xgB);
+    setStatus('','');
+    document.getElementById('card-wrap').style.display='block';
+    document.getElementById('match-card').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){
+    setStatus('❌ 失敗：'+e.message,'error');
+    steps.forEach(s=>{ if(s.status==='active'||s.status==='pending') s.status='pending'; });
+    showStep(steps);
+    console.error(e);
+  }finally{btn.disabled=false;}
+}
+
+function tagClass(tag){
+  const m={'輪休':'orange','傷兵':'red','缺陣':'red','先發':'','陣容':'','賠率':'blue','盤口':'blue'};
+  return m[tag]||'';
+}
+function statusDot(s){const m={starter:'dot-green',doubt:'dot-orange',out:'dot-red',rest:'dot-gray'};return`<span class="status-dot ${m[s]||'dot-gray'}"></span>`;}
+function statusLabel(s){const m={starter:'先發',doubt:'存疑',out:'缺陣',rest:'輪休'};return m[s]||s;}
+function capBox(img,name){
+  if(img)return`<img src="${img}" alt="${name}" style="width:100%;height:100%;object-fit:cover;object-position:top center" onerror="this.parentElement.innerHTML='<span style=font-size:26px>👤</span>'">`;
+  return`<span style="font-size:26px">👤</span>`;
+}
+
+function renderCard(tA,tB,d,imgA,imgB,mc,xgA,xgB){
+  const card=document.getElementById('match-card');
+  const conf=d.confidence||70;
+  const confColor=conf>=75?'#22c55e':conf>=60?'#f0b429':'#ef4444';
+  const fA=d.team_a?.formation||'4-3-3',fB=d.team_b?.formation||'4-3-3';
+
+  const geoLabels={altitude:'🏔 海拔',temp:'🌡 氣溫',humidity:'💧 濕度',turf:'⚽ 草皮'};
+  const geoHTML=Object.entries(d.geo||{}).map(([k,v])=>
+    `<div class="geo-item"><div class="geo-label">${geoLabels[k]||k}</div><div class="geo-value">${v||'—'}</div></div>`).join('');
+
+  // News
+  const news=Array.isArray(d.latest_news)?d.latest_news:[];
+  const newsHTML=news.length?`
+    <div class="news-banner">
+      <div class="news-banner-title">🔴 即時資訊（網路搜尋）</div>
+      ${news.map(n=>`
+        <div class="news-item">
+          <span class="news-tag ${tagClass(n.tag)}">${n.tag}</span>
+          <span>${n.content}</span>
+        </div>`).join('')}
+    </div>`:'';
+
+  // Squad
+  const mkSquad=(squad,teamName,flag)=>{
+    if(!Array.isArray(squad)||!squad.length)return'';
+    return`<div class="squad-side">
+      <div class="squad-team-name">${flag} ${teamName}</div>
+      <div class="player-status-list">
+        ${squad.map(p=>`<div class="player-item">
+          ${statusDot(p.status)}
+          <div><span class="player-name">${p.name||p.en||''}</span>
+          <span class="player-note"> · ${statusLabel(p.status)}${p.note?' · '+p.note:''}</span></div>
+        </div>`).join('')}
+      </div>
+    </div>`;
+  };
+  const squadA=mkSquad(d.team_a?.squad_status,tA.name,tA.flag);
+  const squadB=mkSquad(d.team_b?.squad_status,tB.name,tB.flag);
+
+  // Monte Carlo
+  const top=mc.topScores,maxP=top[0]?.pct||1;
+  const scoreRows=top.map((s,i)=>`
+    <div class="score-bar-row ${i===0?'score-top':''}">
+      <span class="score-label">${s.score}</span>
+      <div class="score-track"><div class="score-fill" style="width:${Math.round(s.pct/maxP*100)}%"></div></div>
+      <span class="score-pct">${s.pct}%</span>
+    </div>`).join('');
+  const bigBall=parseFloat(mc.avgGoals)>2.5;
+
+  const preds=Array.isArray(d.predictions)?d.predictions:[];
+  const predHTML=preds.map((p,i)=>`
+    <div class="pred-item ${i===0?'top':''}">
+      <div class="pred-score">${p.score||'?-?'}</div>
+      <div class="pred-prob">${p.team||''} · ${p.prob||''}</div>
+      <div class="pred-stars">${stars(p.stars||3)}</div>
+      <div class="pred-note">${p.note||''}</div>
+    </div>`).join('');
+
+  card.innerHTML=`
+    <div class="card-top">
+      <div class="wc-label">2026 FIFA World Cup · ${d.group||tA.group}</div>
+      <div class="card-teams-row">
+        <div class="card-team">
+          <div class="card-team-inner">
+            <div class="captain-wrap">
+              <div class="captain-img-box">${capBox(imgA,d.team_a?.captain||'')}</div>
+              <div class="cap-zh">${d.team_a?.captain_zh||''}</div>
+              <div class="cap-role">隊長 · ${d.team_a?.captain_pos||''}</div>
+            </div>
+            <div><div class="card-flag">${tA.flag}</div></div>
+          </div>
+          <div class="card-name">${tA.name}</div>
+          <div class="formation-badge">${fA}</div>
+        </div>
+        <div class="card-vs"><div class="card-vs-text">VS</div></div>
+        <div class="card-team">
+          <div class="card-team-inner">
+            <div><div class="card-flag">${tB.flag}</div></div>
+            <div class="captain-wrap">
+              <div class="captain-img-box">${capBox(imgB,d.team_b?.captain||'')}</div>
+              <div class="cap-zh">${d.team_b?.captain_zh||''}</div>
+              <div class="cap-role">隊長 · ${d.team_b?.captain_pos||''}</div>
+            </div>
+          </div>
+          <div class="card-name">${tB.name}</div>
+          <div class="formation-badge">${fB}</div>
+        </div>
+      </div>
+      <div class="meta-row">
+        ${d.match_time?`<div class="pill hi">🕐 <span>${d.match_time}</span></div>`:''}
+        ${d.venue?`<div class="pill">🏟️ <span>${d.venue}</span></div>`:''}
+        <div class="pill">📊 信心 <span style="color:${confColor};font-weight:700">${conf}%</span></div>
+        <div class="pill live">🔴 <span>即時資訊已整合</span></div>
+        ${d.best_bet?`<div class="pill">🎯 <span>${d.best_bet}</span></div>`:''}
+        <div class="pill">xG <span>${xgA.toFixed(1)} vs ${xgB.toFixed(1)}</span></div>
+      </div>
+    </div>
+    <div class="card-body">
+
+      ${d.situation?`<div><div class="section-title">📋 積分情勢</div><div class="analysis-text">${d.situation}</div></div>`:''}
+
+      ${newsHTML}
+
+      ${geoHTML?`<div><div class="section-title">🌍 地理環境</div><div class="geo-grid">${geoHTML}</div></div>`:''}
+
+      ${(squadA||squadB)?`
+      <div>
+        <div class="section-title">🏥 陣容狀態・傷兵・輪休（即時更新）</div>
+        <div class="squad-row">${squadA}${squadB}</div>
+        <div class="status-legend">
+          <div class="legend-item"><span class="status-dot dot-green"></span>先發主力</div>
+          <div class="legend-item"><span class="status-dot dot-orange"></span>狀態存疑</div>
+          <div class="legend-item"><span class="status-dot dot-red"></span>確定缺陣</div>
+          <div class="legend-item"><span class="status-dot dot-gray"></span>輪休板凳</div>
+        </div>
+      </div>`:''}
+
+      <div>
+        <div class="section-title">📐 慣用陣型</div>
+        <div class="formations-row">
+          <div class="formation-side">
+            <div class="formation-title">${tA.name}</div>
+            <div class="formation-label-big">${fA}</div>${renderPitch(fA)}
+          </div>
+          <div class="formation-side">
+            <div class="formation-title">${tB.name}</div>
+            <div class="formation-label-big">${fB}</div>${renderPitch(fB)}
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">🎲 蒙特卡羅模擬（2000場）</div>
+        <div class="monte-grid">
+          <div class="monte-side">
+            <div class="monte-team">勝負機率</div>
+            <div class="prob-label">${tA.name} 勝</div>
+            <div class="win-prob-bar">
+              <div class="bar-track"><div class="bar-fill" style="width:${mc.winA}%;background:var(--green)"></div></div>
+              <span class="bar-val" style="color:var(--green)">${mc.winA}%</span>
+            </div>
+            <div class="prob-label">平局</div>
+            <div class="win-prob-bar">
+              <div class="bar-track"><div class="bar-fill" style="width:${mc.draw}%;background:var(--gold)"></div></div>
+              <span class="bar-val" style="color:var(--gold)">${mc.draw}%</span>
+            </div>
+            <div class="prob-label">${tB.name} 勝</div>
+            <div class="win-prob-bar">
+              <div class="bar-track"><div class="bar-fill" style="width:${mc.winB}%;background:var(--blue)"></div></div>
+              <span class="bar-val" style="color:var(--blue)">${mc.winB}%</span>
+            </div>
+          </div>
+          <div class="monte-side">
+            <div class="monte-team">最可能比分</div>
+            <div class="score-dist">${scoreRows}</div>
+          </div>
+        </div>
+        <div class="monte-summary" style="margin-top:12px">
+          <div class="monte-stats">
+            <div><div class="stat-val">${mc.avgGoals}</div><div class="stat-label">場均進球</div></div>
+            <div><div class="stat-val" style="color:${bigBall?'var(--green)':'var(--red)'}">${bigBall?'大球':'小球'}</div><div class="stat-label">大小球傾向</div></div>
+            <div><div class="stat-val">${mc.btts}%</div><div class="stat-label">雙方進球率</div></div>
+          </div>
+        </div>
+      </div>
+
+      ${d.analysis?`<div><div class="section-title">🔍 客觀分析（整合即時資訊）</div><div class="analysis-text">${d.analysis}</div></div>`:''}
+
+      ${predHTML?`<div><div class="section-title">🎯 波膽推薦</div><div class="pred-grid">${predHTML}</div></div>`:''}
+
+      <div class="disclaimer">⚠️ 分析整合網路即時資訊 + 蒙特卡羅模擬，僅供參考，非投注保證。<br>理性投注，量力而為。</div>
+    </div>`;
+}
+
+function copyCard(){navigator.clipboard.writeText(document.getElementById('match-card').innerText).then(()=>alert('已複製！'));}
+function printCard(){window.print();}
+</script>
+</body>
+</html>
